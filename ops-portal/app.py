@@ -3,25 +3,33 @@
 INTENTIONAL WEAKNESSES (educational, localhost-only lab):
 
 1. PRIMARY - IDOR (broken object-level authorization).
-   GET /tickets/<id> and GET /tickets/<id>/attachment only check that the caller is
-   authenticated, never that they OWN the ticket. Ticket 1000 belongs to `ops-admin` and
-   carries groundnet-access.zip. Any logged-in user can fetch it.
+   GET /tickets/<id>, GET /tickets/<id>/attachment and GET /tickets/<id>/attachment/<file>
+   only check that the caller is authenticated, never that they OWN the ticket. Ticket 1000
+   belongs to `ops-admin` and carries two plain files (see below). Any logged-in user can
+   fetch both.
 
 2. DECOY - weak JWT secret (JWT_SECRET below). Session cookie is HS256 signed with a
    guessable secret, so an `ops-admin` token can be forged. That unlocks /admin (stats +
-   user list) but /admin does NOT expose the zip; only the IDOR above does. Lesson: keep
-   enumerating after a partial win.
+   user list) but /admin does NOT expose the handover files; only the IDOR above does.
+   Lesson: keep enumerating after a partial win.
+
+Attachment delivery is deliberately NOT a zip: ticket 1000's primary attachment is
+`notes.txt` (served as plain text), whose own body names a second file
+(`groundnet-access.ovpn`) at a predictable second URL. This is "two files, one a note
+pointing at the other" on purpose - no archive format in the loop, so every step can be
+read with a plain `cat` and there is nothing to silently truncate or mis-serve as binary.
 """
-import base64, hashlib, hmac, io, json, os, sqlite3, time, zipfile
-from flask import (Flask, abort, g, redirect, render_template, request,
-                   send_file, url_for, make_response, flash)
+import hashlib, hmac, base64, json, os, sqlite3, time
+from flask import (Flask, Response, abort, g, redirect, render_template, request,
+                   url_for, make_response, flash)
 
 # INTENTIONAL WEAKNESS (decoy): weak, guessable HS256 secret. Cracks instantly with any wordlist.
 JWT_SECRET = "changeme"
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = "/tmp/portal.db"
-ZIP_NAME = "groundnet-access.zip"
+NOTES_NAME = "notes.txt"
+SECOND_FILES = {"groundnet-access.ovpn": "groundnet-access.ovpn"}  # 2nd-hop file(s), by name
 
 app = Flask(__name__)
 app.secret_key = os.urandom(16)  # only used for flash(); NOT the session mechanism
@@ -88,12 +96,12 @@ def init_db():
     for u in DEMO_USERS:
         c.execute("INSERT INTO users VALUES(?, ?, 'user')", (u, os.urandom(6).hex()))
     now = int(time.time())
-    # Ticket 1000: owned by ops-admin, carries the VPN package (the IDOR target).
+    # Ticket 1000: owned by ops-admin, carries the VPN handover (the IDOR target).
     c.execute("INSERT INTO tickets VALUES(1000,'ops-admin',?,?,?,?,?)", (
         "VPN access package for ground ops contractors",
-        "Packaged VPN profile and handover notes for the contractor onboarding. "
-        "Attachment contains the profile and a notes file.",
-        "Closed", now - 86400 * 20, ZIP_NAME))
+        "Handover notes for the contractor onboarding. The notes attachment names the "
+        "VPN profile file; fetch that one next.",
+        "Closed", now - 86400 * 20, NOTES_NAME))
     for i, tid in enumerate(range(1001, 1051)):
         subj, body = SUBJECTS[i % len(SUBJECTS)]
         c.execute("INSERT INTO tickets VALUES(?,?,?,?,?,?,NULL)", (
@@ -101,15 +109,9 @@ def init_db():
             ["Open", "Open", "In progress", "Closed"][i % 4], now - 3600 * (50 - i) * 3))
     c.commit(); c.close()
 
-def build_zip():
-    """Build groundnet-access.zip (exactly two files) from committed seed sources."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for n in ("groundnet-access.ovpn", "notes.txt"):
-            z.write(os.path.join(BASE, "seed", n), n)
-    return buf.getvalue()
-
-ZIP_BYTES = None
+def _seed_file(name: str) -> str:
+    with open(os.path.join(BASE, "seed", name), "r") as f:
+        return f.read()
 
 # ---------------------------------------------------------------- auth helpers
 def current_user():
@@ -196,11 +198,24 @@ def ticket(tid):
 @login_required
 def attachment(tid):
     # INTENTIONAL WEAKNESS (IDOR): same missing ownership check on the file download.
+    # Plain text, not a zip: the student can `cat`/`curl | less` this directly, and its
+    # body (seed/notes.txt) names the second file to fetch next.
     t = db().execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
     if not t or not t["attachment"]:
         abort(404)
-    return send_file(io.BytesIO(ZIP_BYTES), mimetype="application/zip",
-                     as_attachment=True, download_name=t["attachment"])
+    return Response(_seed_file(t["attachment"]), mimetype="text/plain")
+
+
+@app.route("/tickets/<int:tid>/attachment/<fname>")
+@login_required
+def attachment_file(tid, fname):
+    # Second hop of the handover: same IDOR, same session - the only way to this path is
+    # reading notes.txt above and curling what it told you. Still plain text (an .ovpn
+    # profile is just PEM-encoded text), so nothing here is ever binary.
+    t = db().execute("SELECT * FROM tickets WHERE id=?", (tid,)).fetchone()
+    if not t or not t["attachment"] or fname not in SECOND_FILES:
+        abort(404)
+    return Response(_seed_file(SECOND_FILES[fname]), mimetype="text/plain")
 
 @app.route("/admin")
 @login_required
@@ -217,7 +232,6 @@ def admin():
 
 if __name__ == "__main__":
     init_db()
-    ZIP_BYTES = build_zip()
     # threaded=True: Flask's dev server is single-threaded by default, which can make a
     # second browser tab / curl request appear to hang behind a kept-alive connection.
     app.run(host="0.0.0.0", port=8090, threaded=True)

@@ -30,7 +30,9 @@ Gateways are `.254` on groundnet/satnet/relay nets (so container `.1` addresses 
 ## Credentials / secrets
 
 - jump-host SSH: user `ops_svc`, password `Apogee#2027!` (password auth ENABLED for this user).
-- ops-admin ticket owner account in ops-portal owns **ticket 1000** (attachment = the zip).
+- ops-admin ticket owner account in ops-portal owns **ticket 1000** (attachment = `notes.txt`,
+  plain text, whose body names a second plain-text attachment `groundnet-access.ovpn` at
+  `/tickets/1000/attachment/groundnet-access.ovpn` — no zip anywhere in this chain).
 - Fleet key passphrase: `R3lay-Trust-2024` (baked into all 3 sats). Derived AES-128 key =
   `2e73da74d46488973118a08f689d7624` (PBKDF2-HMAC-SHA256, salt `DARKAPOGEE-SALT`, 100000 iters,
   16 bytes). key_id shown in dashboard = `FW-2024-R1` (identical across all 3 sats — the tell).
