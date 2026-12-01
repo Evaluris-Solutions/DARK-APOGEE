@@ -1,0 +1,14 @@
+Port 22
+ListenAddress 0.0.0.0
+PermitRootLogin no
+# intentional: ops_svc logs in with a leaked password
+PasswordAuthentication yes
+PubkeyAuthentication yes
+KbdInteractiveAuthentication no
+UsePAM yes
+AllowUsers ops_svc
+# Needed so the student can pivot through this host (ssh -L/-D, chisel alongside).
+AllowTcpForwarding yes
+X11Forwarding no
+PrintMotd no
+Subsystem sftp /usr/lib/openssh/sftp-server

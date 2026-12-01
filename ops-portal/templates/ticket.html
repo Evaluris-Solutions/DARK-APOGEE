@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}
+<h4>Ticket #{{ t.id }} - {{ t.subject }}</h4>
+<table class="table table-sm bg-white w-auto">
+  <tr><th>Owner</th><td>{{ t.owner }}</td></tr>
+  <tr><th>Status</th><td>{{ t.status }}</td></tr>
+</table>
+<p>{{ t.body }}</p>
+{% if t.attachment %}
+<p>Attachment: <a href="/tickets/{{ t.id }}/attachment">{{ t.attachment }}</a></p>
+{% endif %}
+<a href="/">Back</a>{% endblock %}

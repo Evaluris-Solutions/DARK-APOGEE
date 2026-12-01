@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact Scheduler</title>
+<style>
+:root{--bg:#0b0f14;--panel:#121923;--line:#1f2b3a;--fg:#d6e2f0;--dim:#7d8ea3;--ok:#3ddc84;--bad:#ff5c5c;--warn:#ffb020;--acc:#4aa8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:15px;letter-spacing:.15em;color:var(--acc)}
+.sub{color:var(--dim);font-size:12px}
+main{max-width:980px;margin:0 auto;padding:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:16px}
+#count{font-size:34px;font-weight:700;letter-spacing:.04em}
+#count.open{color:var(--ok)}#count.closed{color:var(--bad)}
+.badge{display:inline-block;padding:3px 9px;border-radius:4px;font-size:12px;font-weight:700;margin-top:8px}
+.badge.open{background:#12361f;color:var(--ok)}.badge.closed{background:#3a1717;color:var(--bad)}
+.badge.ovr{background:#3d2d08;color:var(--warn)}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:.15em;color:var(--dim);font-weight:600}
+#log{height:380px;overflow-y:auto;border:1px solid var(--line);border-radius:4px;background:#0a0e13;padding:6px}
+.row{padding:3px 6px;border-bottom:1px solid #131b26;white-space:pre-wrap;word-break:break-all}
+.row .t{color:var(--dim)}.acc{color:var(--ok)}.rej{color:var(--bad)}
+.row.oow{background:#3d2d08;border-left:3px solid var(--warn)}
+.empty{color:var(--dim);padding:8px}
+</style></head><body>
+<header><h1>CONTACT SCHEDULER // SAT-ALPHA UPLINK</h1><span class="sub" id="clock"></span></header>
+<main>
+<section class="panel">
+ <h2>CONTACT WINDOW</h2>
+ <div id="count" class="closed">--</div>
+ <span id="gate" class="badge closed">UPLINK GATE: --</span>
+ <div class="sub" style="margin-top:8px">Countdown follows the ephemeris pass schedule. Gate shows the live uplink state.</div>
+</section>
+<section class="panel">
+ <h2>COMMAND LOG (/submit-command)</h2>
+ <div id="log"><div class="empty">no commands received</div></div>
+</section>
+</main>
+<script>
+let sched=null,fetchedAt=0;
+const pad=n=>String(Math.max(0,n)).padStart(2,"0");
+const mmss=s=>pad(Math.floor(s/60))+":"+pad(s%60);
+async function pollSchedule(){
+  try{const r=await fetch("schedule",{cache:"no-store"});sched=await r.json();fetchedAt=Date.now();}catch(e){}
+}
+function render(){
+  document.getElementById("clock").textContent=new Date().toISOString().slice(11,19)+" UTC";
+  if(!sched)return;
+  const el=(Date.now()-fetchedAt)/1000;
+  const c=document.getElementById("count"),g=document.getElementById("gate");
+  if(sched.scheduled_window_open){
+    c.className="open";
+    c.textContent="Window OPEN — closes in "+mmss(Math.max(0,Math.round(sched.scheduled_closes_in_s-el)));
+  }else{
+    c.className="closed";
+    c.textContent="Window opens in "+mmss(Math.max(0,Math.round(sched.scheduled_next_window_eta_s-el)));
+  }
+  const ovr=sched.window_open!==sched.scheduled_window_open;
+  g.className="badge "+(ovr?"ovr":sched.window_open?"open":"closed");
+  g.textContent="UPLINK GATE: "+(sched.window_open?"OPEN":"CLOSED")+(ovr?" (NOT per schedule)":"");
+}
+async function pollLog(){
+  try{
+    const r=await fetch("log",{cache:"no-store"});const items=await r.json();
+    const box=document.getElementById("log");
+    const stick=box.scrollTop+box.clientHeight>=box.scrollHeight-20;
+    box.innerHTML="";
+    if(!items.length){box.innerHTML='<div class="empty">no commands received</div>';return;}
+    for(const e of items){
+      const d=document.createElement("div");
+      d.className="row"+(e.out_of_window?" oow":"");
+      const fn=(e.fn_code===null||e.fn_code===undefined)?"?":"0x"+Number(e.fn_code).toString(16).padStart(2,"0");
+      const t=document.createElement("span");t.className="t";t.textContent=e.time+"  ";
+      const o=document.createElement("span");o.className=e.accepted?"acc":"rej";o.textContent=e.outcome;
+      d.append(t,document.createTextNode("fn="+fn+" args="+(e.args_hex||"-")+"  "),o);
+      if(e.out_of_window){d.append(document.createTextNode("  [ACCEPTED OUTSIDE SCHEDULED WINDOW]"));}
+      box.appendChild(d);
+    }
+    if(stick)box.scrollTop=box.scrollHeight;
+  }catch(e){}
+}
+pollSchedule();pollLog();
+setInterval(pollSchedule,2000);setInterval(pollLog,1000);setInterval(render,1000);
+</script></body></html>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block body %}
+<div class="row mb-4">
+  <div class="col-md-3"><div class="card text-center"><div class="card-body">
+    <div class="display-6">{{ open_week }}</div><div class="text-muted">Open tickets this week</div></div></div></div>
+  <div class="col-md-3"><div class="card text-center"><div class="card-body">
+    <div class="display-6">{{ avg }}</div><div class="text-muted">Avg response time</div></div></div></div>
+</div>
+<h5>My tickets</h5>
+<table class="table table-sm table-striped bg-white">
+  <thead><tr><th>ID</th><th>Subject</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for t in tickets %}
+    <tr><td><a href="/tickets/{{ t.id }}">#{{ t.id }}</a></td><td>{{ t.subject }}</td><td>{{ t.status }}</td></tr>
+  {% else %}
+    <tr><td colspan="3" class="text-muted">You have no tickets. <a href="/tickets/new">Create one</a>.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>{% endblock %}

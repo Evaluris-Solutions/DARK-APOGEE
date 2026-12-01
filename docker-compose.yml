@@ -1,0 +1,193 @@
+name: dark-apogee
+
+# ──────────────────────────────────────────────────────────────────────────
+#  DARK APOGEE — ground-segment → fleet-wide satellite command authority.
+#  Three acts, one engagement. Pivoting is mandatory: no single network
+#  reaches everything. See README.md §Architecture and solution/.
+# ──────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ════════════════════════ ACT I — Ground Segment ════════════════════════
+
+  # Vulnerable internal ticketing portal (IDOR → leaked VPN profile + creds).
+  ops-portal:
+    build: { context: ., dockerfile: ops-portal/Dockerfile }
+    image: dark-apogee/ops-portal:latest
+    container_name: ops-portal
+    networks: { edge: { ipv4_address: 172.28.0.20 } }
+    ports: ["8090:8090"]
+    restart: unless-stopped
+
+  # OpenVPN server. Public leg on edge, tunnel leg on groundnet.
+  ovpn-gateway:
+    build: { context: ., dockerfile: ovpn-gateway/Dockerfile }
+    image: dark-apogee/ovpn-gateway:latest
+    container_name: ovpn-gateway
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    sysctls: { net.ipv4.ip_forward: 1 }
+    networks:
+      edge:     { ipv4_address: 172.28.0.30 }
+      groundnet: { ipv4_address: 172.28.1.1  }
+    ports: ["1194:1194/udp"]
+    restart: unless-stopped
+
+  # Pivot box. Dual-homed groundnet ↔ satnet. SSH ops_svc / Apogee#2027!
+  jump-host:
+    build: { context: ., dockerfile: jump-host/Dockerfile }
+    image: dark-apogee/jump-host:latest
+    container_name: jump-host
+    networks:
+      groundnet: { ipv4_address: 172.28.1.10 }
+      satnet:   { ipv4_address: 172.28.2.5  }
+    restart: unless-stopped
+
+  # ════════════════════════ ACT II — Constellation ════════════════════════
+
+  # sat-alpha — legacy, PLAINTEXT TM, leaks key passphrase via MEMORY_DUMP@0x2000.
+  sat-alpha:
+    build: { context: ., dockerfile: satellite/Dockerfile }
+    image: dark-apogee/satellite:latest
+    container_name: sat-alpha
+    environment:
+      SAT_NAME: alpha
+      SAT_APID_BASE: "256"            # 0x100
+      SAT_NORAD: "25544"
+      SAT_ENCRYPTED_TM: "false"
+      SAT_KEY_PASSPHRASE: R3lay-Trust-2024
+      BROADCAST_ADDR: 172.28.2.255
+      TM_PORT: "7000"
+      TC_PORT: "7001"
+    networks: { satnet: { ipv4_address: 172.28.2.10 } }
+    restart: unless-stopped
+
+  # sat-bravo — ENCRYPTED TM/TC, reachable ONLY via ground-relay (relay-bravo-net).
+  sat-bravo:
+    build: { context: ., dockerfile: satellite/Dockerfile }
+    image: dark-apogee/satellite:latest
+    container_name: sat-bravo
+    environment:
+      SAT_NAME: bravo
+      SAT_APID_BASE: "512"           # 0x200
+      SAT_NORAD: "25338"
+      SAT_ENCRYPTED_TM: "true"
+      SAT_KEY_PASSPHRASE: R3lay-Trust-2024
+      BROADCAST_ADDR: 172.28.3.255
+      TM_PORT: "7000"
+      TC_PORT: "7001"
+    networks: { relay-bravo-net: { ipv4_address: 172.28.3.10 } }
+    restart: unless-stopped
+
+  # sat-charlie — ENCRYPTED TM/TC, reachable ONLY via ground-relay (relay-charlie-net).
+  sat-charlie:
+    build: { context: ., dockerfile: satellite/Dockerfile }
+    image: dark-apogee/satellite:latest
+    container_name: sat-charlie
+    environment:
+      SAT_NAME: charlie
+      SAT_APID_BASE: "768"           # 0x300
+      SAT_NORAD: "28654"
+      SAT_ENCRYPTED_TM: "true"
+      SAT_KEY_PASSPHRASE: R3lay-Trust-2024
+      BROADCAST_ADDR: 172.28.4.255
+      TM_PORT: "7000"
+      TC_PORT: "7001"
+    networks: { relay-charlie-net: { ipv4_address: 172.28.4.10 } }
+    restart: unless-stopped
+
+  # ground-relay — the single container legged into all three satellite-adjacent
+  # nets. Command injection (/diagnostics/ping) → low-priv shell → writable
+  # root cron (sync.sh) → root → fleet-wide blast radius. Also the Act III
+  # raw-socket vantage (NET_RAW) once rooted.
+  ground-relay:
+    build: { context: ., dockerfile: ground-relay/Dockerfile }
+    image: dark-apogee/ground-relay:latest
+    container_name: ground-relay
+    cap_add: [NET_RAW, NET_ADMIN]
+    networks:
+      satnet:           { ipv4_address: 172.28.2.20 }
+      relay-bravo-net:  { ipv4_address: 172.28.3.1  }
+      relay-charlie-net: { ipv4_address: 172.28.4.1  }
+    restart: unless-stopped
+
+  # ════════════════════════ ACT III — Contact Window ══════════════════════
+
+  # ephemeris-feed — periodic UDP window state to contact-scheduler.
+  ephemeris-feed:
+    build: { context: ., dockerfile: ephemeris-feed/Dockerfile }
+    image: dark-apogee/ephemeris-feed:latest
+    container_name: ephemeris-feed
+    environment:
+      SCHEDULER_HOST: 172.28.2.11
+      SCHEDULER_PORT: "9001"
+    networks: { satnet: { ipv4_address: 172.28.2.12 } }
+    restart: unless-stopped
+
+  # contact-scheduler — trusts UDP by source IP (172.28.2.12) alone. Forwards
+  # telecommands to sat-alpha ONLY while window_open. Own live countdown page.
+  contact-scheduler:
+    build: { context: ., dockerfile: contact-scheduler/Dockerfile }
+    image: dark-apogee/contact-scheduler:latest
+    container_name: contact-scheduler
+    environment:
+      TRUSTED_SOURCE_IP: 172.28.2.12
+      SAT_ALPHA_TC: "172.28.2.10:7001"
+      EPHEMERIS_PORT: "9001"
+      WEB_PORT: "8099"
+    networks: { satnet: { ipv4_address: 172.28.2.11 } }
+    restart: unless-stopped
+
+  # ════════════════════════ Dashboard + Attacker ══════════════════════════
+
+  # fleet-ops — live fleet dashboard. Map (3 ground tracks), per-sat consoles,
+  # key-provisioning tell, live relay-topology panel, contact-window light,
+  # event log. Reverse-proxies the contact-scheduler page at /scheduler/.
+  fleet-ops:
+    build: { context: ., dockerfile: fleet-ops/Dockerfile }
+    image: dark-apogee/fleet-ops:latest
+    container_name: fleet-ops
+    environment:
+      RELAY_STATUS_URL: http://172.28.2.20:8088
+      SCHEDULER_URL:    http://172.28.2.11:8099
+      TM_PORT: "7000"
+      # Operator console is legitimately provisioned with the fleet key so it can
+      # render bravo/charlie telemetry. The vulnerability is that the SAME key is
+      # reused fleet-wide AND extractable from alpha's firmware — not that the
+      # operator holds it. Relayed TM only arrives after the relay is compromised.
+      FLEET_KEY_PASSPHRASE: R3lay-Trust-2024
+    networks: { satnet: { ipv4_address: 172.28.2.30 } }
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+  # attacker — Kali + XFCE over noVNC. Starts on edge only (external foothold).
+  attacker:
+    build: { context: ., dockerfile: attacker/Dockerfile }
+    image: dark-apogee/attacker:latest
+    container_name: attacker
+    cap_add: [NET_RAW, NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    networks: { edge: { ipv4_address: 172.28.0.10 } }
+    ports: ["6080:6080"]
+    restart: unless-stopped
+
+# ──────────────────────────────────────────────────────────────────────────
+#  Networks — four bridges + two satellite-only bridges (bravo/charlie reachable
+#  ONLY through ground-relay). Static subnets match solution/ hardcoded IPs.
+# ──────────────────────────────────────────────────────────────────────────
+networks:
+  edge:
+    driver: bridge
+    ipam: { config: [{ subnet: 172.28.0.0/24, gateway: 172.28.0.1 }] }
+  groundnet:
+    driver: bridge
+    ipam: { config: [{ subnet: 172.28.1.0/24, gateway: 172.28.1.254 }] }
+  satnet:
+    driver: bridge
+    ipam: { config: [{ subnet: 172.28.2.0/24, gateway: 172.28.2.254 }] }
+  relay-bravo-net:
+    driver: bridge
+    ipam: { config: [{ subnet: 172.28.3.0/24, gateway: 172.28.3.254 }] }
+  relay-charlie-net:
+    driver: bridge
+    ipam: { config: [{ subnet: 172.28.4.0/24, gateway: 172.28.4.254 }] }

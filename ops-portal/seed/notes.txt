@@ -1,0 +1,6 @@
+Ground network access - handover notes
+
+VPN profile: groundnet-access.ovpn (import into any OpenVPN client).
+
+Pivot box:  ops_svc / Apogee#2027!
+Reachable from inside groundnet once the tunnel is up.
