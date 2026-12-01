@@ -13,10 +13,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       wireshark tcpdump tshark \
       python3 python3-pip python3-scapy python3-pycryptodome \
       hashcat john \
-      proxychains4 openvpn \
+      proxychains4 openvpn dirb \
       curl netcat-traditional socat openssh-client \
       git ca-certificates \
-      iproute2 net-tools iputils-ping \
+      iproute2 net-tools iputils-ping file \
       xfce4 xfce4-terminal kali-menu \
       tigervnc-standalone-server tigervnc-common \
       novnc websockify \
@@ -31,14 +31,18 @@ RUN ( apt-get update && apt-get install -y --no-install-recommends chisel ) \
     rm -rf /var/lib/apt/lists/*
 
 # jwt_tool: try the Kali package first (name varies by release), else clone upstream.
+# jwt_tool_config.py pre-seeds its config - see that file for why (its own bootstrap crashes
+# on Python 3.14's stricter configparser; confirmed by actually running it).
+COPY attacker/jwt_tool_config.py /tmp/jwt_tool_config.py
 RUN ( apt-get update && apt-get install -y --no-install-recommends jwt-tool ) \
     || ( git clone --depth 1 https://github.com/ticarpi/jwt_tool /opt/jwt_tool \
-         && pip3 install --no-cache-dir --break-system-packages termcolor cprint pycryptodomex requests \
+         && pip3 install --no-cache-dir --break-system-packages -r /opt/jwt_tool/requirements.txt \
+         && python3 /tmp/jwt_tool_config.py \
          && printf '#!/bin/sh\nexec python3 /opt/jwt_tool/jwt_tool.py "$@"\n' > /usr/local/bin/jwt_tool \
          && chmod +x /usr/local/bin/jwt_tool \
          && ln -sf /usr/local/bin/jwt_tool /usr/local/bin/jwtool ) \
     || echo "WARNING: jwt_tool unavailable; install manually"; \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* /tmp/jwt_tool_config.py
 
 # chisel: the apt package is installed above; if it was not resolvable, fall back to the static
 # release binary (needed for the TCP pivot through jump-host).
