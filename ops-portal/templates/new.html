@@ -1,7 +1,26 @@
-{% extends "base.html" %}{% block body %}
-<h4>New ticket</h4>
-<form method="post">
-  <input class="form-control mb-2" name="subject" placeholder="Subject" required>
-  <textarea class="form-control mb-2" name="body" rows="5" placeholder="Describe the issue"></textarea>
-  <button class="btn btn-primary">Submit</button>
-</form>{% endblock %}
+{% extends "base.html" %}
+{% block title %}New ticket · Ground Station Ops{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Support desk</div>
+    <h1 class="page-title">New ticket</h1>
+    <p class="page-sub">Describe the issue clearly so the on-call desk can triage it into the right queue.</p>
+  </div>
+  <a class="btn btn-ghost" href="/">Back to my tickets</a>
+</div>
+
+<section class="panel" style="padding:18px;">
+  <form method="post">
+    <label class="field">
+      <span>Subject</span>
+      <input name="subject" maxlength="120" placeholder="Short summary" required>
+    </label>
+    <label class="field">
+      <span>Details</span>
+      <textarea name="body" placeholder="What failed, where, and any error text"></textarea>
+    </label>
+    <button class="btn btn-primary" type="submit">Submit ticket</button>
+  </form>
+</section>
+{% endblock %}

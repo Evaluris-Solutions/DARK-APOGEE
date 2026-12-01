@@ -1,18 +1,57 @@
-{% extends "base.html" %}{% block body %}
-<div class="row mb-4">
-  <div class="col-md-3"><div class="card text-center"><div class="card-body">
-    <div class="display-6">{{ open_week }}</div><div class="text-muted">Open tickets this week</div></div></div></div>
-  <div class="col-md-3"><div class="card text-center"><div class="card-body">
-    <div class="display-6">{{ avg }}</div><div class="text-muted">Avg response time</div></div></div></div>
+{% extends "base.html" %}
+{% block title %}My tickets · Ground Station Ops{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Support desk</div>
+    <h1 class="page-title">My tickets</h1>
+    <p class="page-sub">Track open requests assigned to your account. File a new ticket if something is blocking shift work.</p>
+  </div>
+  <a class="btn btn-primary" href="/tickets/new">New ticket</a>
 </div>
-<h5>My tickets</h5>
-<table class="table table-sm table-striped bg-white">
-  <thead><tr><th>ID</th><th>Subject</th><th>Status</th></tr></thead>
-  <tbody>
-  {% for t in tickets %}
-    <tr><td><a href="/tickets/{{ t.id }}">#{{ t.id }}</a></td><td>{{ t.subject }}</td><td>{{ t.status }}</td></tr>
-  {% else %}
-    <tr><td colspan="3" class="text-muted">You have no tickets. <a href="/tickets/new">Create one</a>.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>{% endblock %}
+
+<div class="stats">
+  <div class="stat-card">
+    <div class="stat-label">Open this week</div>
+    <div class="stat-value">{{ open_week }}</div>
+    <div class="stat-hint">Across the operations desk queue</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Avg response</div>
+    <div class="stat-value">{{ avg }}</div>
+    <div class="stat-hint">Rolling 7-day mean first reply</div>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Ticket queue</h2>
+    <span style="color:var(--text-dim);font-size:12px;">{{ tickets|length }} visible to you</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr><th>ID</th><th>Subject</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+      {% for t in tickets %}
+        <tr>
+          <td><a class="ticket-id" href="/tickets/{{ t.id }}">#{{ t.id }}</a></td>
+          <td>{{ t.subject }}</td>
+          <td>
+            {% set st = t.status|lower|replace(' ', '-') %}
+            <span class="status {{ st }}">{{ t.status }}</span>
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="3">
+            <div class="empty">You have no tickets yet. <a href="/tickets/new">Create one</a> to reach the ops desk.</div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

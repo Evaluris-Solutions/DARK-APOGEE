@@ -1,11 +1,56 @@
-{% extends "base.html" %}{% block body %}
-<h4>Administration</h4>
-<div class="row"><div class="col-md-5">
-  <h6>Ticket volume ({{ total }} total)</h6>
-  <table class="table table-sm bg-white"><tbody>
-  {% for s in stats %}<tr><td>{{ s.status }}</td><td>{{ s.c }}</td></tr>{% endfor %}
-  </tbody></table></div>
-<div class="col-md-5"><h6>Users</h6>
-  <table class="table table-sm bg-white"><thead><tr><th>Username</th><th>Role</th></tr></thead><tbody>
-  {% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.role }}</td></tr>{% endfor %}
-  </tbody></table></div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Administration · Ground Station Ops{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Administration</div>
+    <h1 class="page-title">Ops desk overview</h1>
+    <p class="page-sub">Aggregate ticket volume and directory listing for signed-in administrators.</p>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Ticket volume</h2>
+      <span style="color:var(--text-dim);font-size:12px;">{{ total }} total</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Status</th><th>Count</th></tr></thead>
+        <tbody>
+        {% for s in stats %}
+          <tr>
+            <td>
+              {% set st = s.status|lower|replace(' ', '-') %}
+              <span class="status {{ st }}">{{ s.status }}</span>
+            </td>
+            <td style="font-family:var(--mono);font-weight:650;">{{ s.c }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">Directory</h2>
+      <span style="color:var(--text-dim);font-size:12px;">{{ users|length }} accounts</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Username</th><th>Role</th></tr></thead>
+        <tbody>
+        {% for u in users %}
+          <tr>
+            <td style="font-family:var(--mono);">{{ u.username }}</td>
+            <td>{{ u.role }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

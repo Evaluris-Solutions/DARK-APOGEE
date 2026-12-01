@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DARK APOGEE — Fleet Ops</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%2300d4ff' stroke-width='1.4'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5' fill='none' stroke='%2300d4ff' stroke-width='1.2' transform='rotate(-28 16 16)'/%3E%3Ccircle cx='26' cy='9' r='2.2' fill='%2300d4ff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -23,16 +27,25 @@
       </div>
     </div>
 
-    <nav class="tabs" id="tabs">
-      <button class="tab active" data-view="map">FLEET MAP</button>
-      <button class="tab" data-view="console">SAT CONSOLES</button>
-      <button class="tab" data-view="sched">CONTACT SCHEDULER</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Dashboard view">
+      <button class="tab active" data-view="map" role="tab" aria-selected="true">FLEET MAP</button>
+      <button class="tab" data-view="console" role="tab" aria-selected="false">SAT CONSOLES</button>
+      <button class="tab" data-view="sched" role="tab" aria-selected="false">CONTACT SCHEDULER</button>
     </nav>
+
+    <div class="status-chips" aria-hidden="true">
+      <div class="tb-chip"><span class="chip-dot chip-live"></span>CCSDS UPLINK</div>
+      <div class="tb-chip"><span class="chip-dot chip-live"></span>TM STREAM</div>
+      <div class="tb-chip"><span class="chip-dot chip-live"></span>SGP4 PROP</div>
+    </div>
 
     <div class="fleet-chips" id="fleetChips"></div>
 
     <div class="top-right">
-      <div class="clock" id="clock">--:--:--Z</div>
+      <div class="clock-block">
+        <span class="clock-label">UTC</span>
+        <div class="clock" id="clock">--:--:--Z</div>
+      </div>
       <div class="ws" id="wsStat"><span class="dot"></span><span id="wsText">CONNECTING</span></div>
     </div>
   </header>
@@ -43,7 +56,7 @@
 
       <!-- View 1: Fleet map -->
       <div class="view active" id="view-map">
-        <div class="panel map-panel">
+        <div class="panel map-panel console-module module-orbit">
           <div class="panel-head">
             <span class="ph-title">GLOBAL GROUND TRACK</span>
             <span class="ph-meta" id="mapMeta">3 ASSETS · SGP4 PROPAGATION</span>
@@ -51,6 +64,11 @@
           <div class="map-wrap" id="mapWrap">
             <div class="map-box" id="mapBox">
               <canvas id="mapCanvas"></canvas>
+              <div class="map-hud">
+                <span>LON −180 → +180</span>
+                <span>LIVE ORBITAL STATE</span>
+                <span>LAT +90 → −90</span>
+              </div>
             </div>
           </div>
           <div class="map-legend" id="mapLegend"></div>
@@ -62,7 +80,7 @@
         <div class="sat-select" id="satSelect"></div>
         <div class="console" id="console">
           <div class="console-grid">
-            <div class="panel c-status">
+            <div class="panel c-status console-module module-power">
               <div class="panel-head"><span class="ph-title">SPACECRAFT STATUS</span><span class="ph-meta" id="cSrc">—</span></div>
               <div class="status-body">
                 <div class="mode-badge" id="cMode">—</div>
@@ -81,15 +99,15 @@
               </div>
             </div>
 
-            <div class="panel c-soc">
+            <div class="panel c-soc console-module module-scope">
               <div class="panel-head"><span class="ph-title">BATTERY STATE OF CHARGE</span><span class="big-num" id="cSoc">—</span></div>
               <canvas class="chart" id="chSoc"></canvas>
             </div>
-            <div class="panel c-volt">
+            <div class="panel c-volt console-module module-scope">
               <div class="panel-head"><span class="ph-title">BUS VOLTAGE</span><span class="big-num" id="cVolt">—</span></div>
               <canvas class="chart" id="chVolt"></canvas>
             </div>
-            <div class="panel c-cur">
+            <div class="panel c-cur console-module module-scope">
               <div class="panel-head"><span class="ph-title">BUS CURRENT</span><span class="big-num" id="cCur">—</span></div>
               <canvas class="chart" id="chCur"></canvas>
             </div>
@@ -107,7 +125,7 @@
 
       <!-- View 3: scheduler iframe -->
       <div class="view" id="view-sched">
-        <div class="panel sched-panel">
+        <div class="panel sched-panel console-module module-ground">
           <div class="panel-head"><span class="ph-title">CONTACT SCHEDULER · LIVE</span><span class="ph-meta">proxied from 172.28.2.11:8099</span></div>
           <iframe id="schedFrame" title="contact-scheduler" data-src="/scheduler/"></iframe>
         </div>
@@ -117,7 +135,7 @@
     <!-- ═══ SIDEBAR ═══ -->
     <aside class="side">
 
-      <div class="panel win-panel" id="winPanel">
+      <div class="panel win-panel console-module module-ground" id="winPanel">
         <div class="panel-head"><span class="ph-title">CONTACT WINDOW</span><span class="ph-meta" id="winSrc">GATE</span></div>
         <div class="win-body">
           <div class="light-stack">
@@ -134,19 +152,17 @@
         </div>
       </div>
 
-      <div class="panel topo-panel" id="topoPanel">
+      <div class="panel topo-panel console-module module-orbit" id="topoPanel">
         <div class="panel-head"><span class="ph-title">RELAY TOPOLOGY</span><span class="ph-meta" id="relayState">—</span></div>
         <svg class="topo" id="topo" viewBox="0 0 320 210">
           <defs>
             <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           </defs>
-          <!-- links -->
           <path class="link up" id="lnkOps" d="M60 105 H128"/>
           <path class="link" id="lnkBravo"   d="M192 105 C 225 105, 225 45, 258 45"/>
           <path class="link" id="lnkCharlie" d="M192 105 C 225 105, 225 165, 258 165"/>
           <circle class="pulse" id="pBravo" r="3.5" cx="192" cy="105"/>
           <circle class="pulse" id="pCharlie" r="3.5" cx="192" cy="105"/>
-          <!-- nodes -->
           <g class="node" transform="translate(30,105)"><circle r="22"/><text y="3">OPS</text><text class="sub" y="38">fleet-ops</text></g>
           <g class="node relay" id="nRelay" transform="translate(160,105)"><rect x="-32" y="-26" width="64" height="52" rx="8"/><text y="-2">GROUND</text><text y="11">RELAY</text><text class="sub" y="44">172.28.2.20</text></g>
           <g class="node sat" id="nBravo" transform="translate(280,45)"><circle r="22"/><text y="3">BRAVO</text><text class="sub" y="38">172.28.3.10</text></g>
@@ -155,7 +171,7 @@
         <div class="topo-note" id="topoNote">bravo / charlie isolated behind relay</div>
       </div>
 
-      <div class="panel keys-panel">
+      <div class="panel keys-panel console-module module-power">
         <div class="panel-head"><span class="ph-title">KEY PROVISIONING</span><span class="ph-meta">READ-ONLY</span></div>
         <table class="keys">
           <thead><tr><th>SAT</th><th>KEY ID</th><th>LINK</th></tr></thead>

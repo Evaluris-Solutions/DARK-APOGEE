@@ -1,10 +1,20 @@
-{% extends "base.html" %}{% block body %}
-<div class="row justify-content-center"><div class="col-md-4">
-<h4>Log in</h4>
-<form method="post">
-  <input class="form-control mb-2" name="username" placeholder="Username" required>
-  <input class="form-control mb-2" type="password" name="password" placeholder="Password" required>
-  <button class="btn btn-primary w-100">Log in</button>
-</form>
-<p class="mt-3 small">No account? <a href="/register">Sign up</a></p>
-</div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Log in · Ground Station Ops{% endblock %}
+{% block body %}
+<div class="form-card">
+  <h1>Sign in</h1>
+  <p class="lede">Access the ground-station IT ticketing desk with your contractor account.</p>
+  <form method="post">
+    <label class="field">
+      <span>Username</span>
+      <input name="username" autocomplete="username" required>
+    </label>
+    <label class="field">
+      <span>Password</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn btn-primary btn-block" type="submit">Log in</button>
+  </form>
+  <p class="form-foot">No account yet? <a href="/register">Create one</a></p>
+</div>
+{% endblock %}

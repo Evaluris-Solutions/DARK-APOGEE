@@ -1,11 +1,34 @@
-{% extends "base.html" %}{% block body %}
-<h4>Ticket #{{ t.id }} - {{ t.subject }}</h4>
-<table class="table table-sm bg-white w-auto">
-  <tr><th>Owner</th><td>{{ t.owner }}</td></tr>
-  <tr><th>Status</th><td>{{ t.status }}</td></tr>
-</table>
-<p>{{ t.body }}</p>
-{% if t.attachment %}
-<p>Attachment: <a href="/tickets/{{ t.id }}/attachment">{{ t.attachment }}</a></p>
-{% endif %}
-<a href="/">Back</a>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Ticket #{{ t.id }} · Ground Station Ops{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <div class="page-kicker">Ticket detail</div>
+    <h1 class="page-title">#{{ t.id }} — {{ t.subject }}</h1>
+    <p class="page-sub">Opened for {{ t.owner }} · tracked by the ground-station IT desk</p>
+  </div>
+  <a class="btn btn-ghost" href="/">Back</a>
+</div>
+
+<section class="panel">
+  <div class="meta-grid">
+    <div class="meta-item"><span>Owner</span><b>{{ t.owner }}</b></div>
+    <div class="meta-item">
+      <span>Status</span>
+      {% set st = t.status|lower|replace(' ', '-') %}
+      <b><span class="status {{ st }}">{{ t.status }}</span></b>
+    </div>
+    <div class="meta-item"><span>Ticket ID</span><b>#{{ t.id }}</b></div>
+  </div>
+  <div class="ticket-body">{{ t.body }}</div>
+  {% if t.attachment %}
+  <div class="attachment">
+    <div>
+      <strong>{{ t.attachment }}</strong>
+      <small>Attached handover package · download available to authenticated portal users</small>
+    </div>
+    <a class="btn btn-primary" href="/tickets/{{ t.id }}/attachment">Download</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -102,7 +102,11 @@ setInterval(() => { // keep clock ticking between frames
 /* ════════════ Views ════════════ */
 function showView(v) {
   S.view = v;
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === v));
+  document.querySelectorAll('.tab').forEach((t) => {
+    const on = t.dataset.view === v;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   document.querySelectorAll('.view').forEach((e) => e.classList.toggle('active', e.id === 'view-' + v));
   if (v === 'sched') { const f = $('schedFrame'); if (!f.src) f.src = f.dataset.src; }
   if (v === 'console') updateConsole();
