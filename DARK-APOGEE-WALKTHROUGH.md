@@ -2,15 +2,27 @@
 
 One continuous engagement, external web app to fleet-wide satellite command authority. This is
 the single-file edition of the eight guides in [`solution/`](solution/); each section below is
-the corresponding `solution/NN_*.md` file. See [README.md](README.md) for setup and architecture.
+the corresponding `solution/NN_*.md` file, kept in sync with it. See [README.md](README.md) for
+setup and architecture, and [CONTRACT.md](CONTRACT.md) for the exact IPs/ports/credentials this
+walkthrough assumes.
 
 **Chain:** IDOR → VPN pivot → unauthenticated telecommand → firmware key recovery → fleet key
 reuse → relay command injection + cron privesc → isolated-satellite control → contact-window forgery.
 
+## Contents
+
+1. [00: Access & Tools](#00_access_and_tools)
+2. [01: Ground Segment Breach](#01_ground_segment_breach)
+3. [02: VPN Pivot & Jump Host](#02_vpn_pivot_and_jump_host)
+4. [03: Satellite Alpha — Recon & Injection](#03_satellite_alpha_recon_and_injection)
+5. [04: Key Recovery & Fleet Reuse](#04_key_recovery_and_fleet_reuse)
+6. [05: Relay Injection & Privilege Escalation](#05_relay_injection_and_privesc)
+7. [06: Bravo & Charlie Pivot](#06_bravo_charlie_pivot)
+8. [07: Contact Window Hijack](#07_contact_window_hijack)
+
 ---
 
-
----
+<a id="00_access_and_tools"></a>
 
 # 00: Access & Tools
 
@@ -121,11 +133,12 @@ Keep it open on a second monitor while you work; it is the recording of the enga
 
 ## Next Step
 
-→ [01_ground_segment_breach.md](solution/01_ground_segment_breach.md): enumerate the operations portal
+→ [01: Ground Segment Breach](#01_ground_segment_breach): enumerate the operations portal
 and pull the VPN package out of a ticket that is not yours.
 
-
 ---
+
+<a id="01_ground_segment_breach"></a>
 
 # 01: Ground Segment Breach
 
@@ -300,11 +313,12 @@ ground-segment web asset leaking the key to the internal network — is the same
 
 ## Next Step
 
-→ [02_vpn_pivot_and_jump_host.md](solution/02_vpn_pivot_and_jump_host.md): bring up the VPN, find and SSH
+→ [02: VPN Pivot & Jump Host](#02_vpn_pivot_and_jump_host): bring up the VPN, find and SSH
 the jump host, and pivot into `satnet`.
 
-
 ---
+
+<a id="02_vpn_pivot_and_jump_host"></a>
 
 # 02: VPN Pivot & Jump Host
 
@@ -436,11 +450,12 @@ behind several SATCOM intrusions.
 
 ## Next Step
 
-→ [03_satellite_alpha_recon_and_injection.md](solution/03_satellite_alpha_recon_and_injection.md): sniff
+→ [03: Satellite Alpha — Recon & Injection](#03_satellite_alpha_recon_and_injection): sniff
 `sat-alpha`'s plaintext telemetry and inject unauthenticated telecommands.
 
-
 ---
+
+<a id="03_satellite_alpha_recon_and_injection"></a>
 
 # 03: Satellite Alpha — Recon & Injection
 
@@ -559,11 +574,12 @@ transmitting valid-format commands on the right band — no authentication requi
 
 ## Next Step
 
-→ [04_key_recovery_and_fleet_reuse.md](solution/04_key_recovery_and_fleet_reuse.md): dump alpha's
+→ [04: Key Recovery & Fleet Reuse](#04_key_recovery_and_fleet_reuse): dump alpha's
 firmware memory, recover the key passphrase, and derive the key the whole fleet shares.
 
-
 ---
+
+<a id="04_key_recovery_and_fleet_reuse"></a>
 
 # 04: Key Recovery & Fleet Reuse
 
@@ -668,12 +684,13 @@ recover it once, reuse it widely. The same "one key, whole fleet" failure is the
 
 ## Next Step
 
-→ [05_relay_injection_and_privesc.md](solution/05_relay_injection_and_privesc.md): you have the key, but
+→ [05: Relay Injection & Privilege Escalation](#05_relay_injection_and_privesc): you have the key, but
 bravo and charlie aren't on this network. Take the one box that is — `ground-relay` — via
 command injection and a writable root cron.
 
-
 ---
+
+<a id="05_relay_injection_and_privesc"></a>
 
 # 05: Relay Injection & Privilege Escalation
 
@@ -803,11 +820,12 @@ mission networks make that control catastrophic.
 
 ## Next Step
 
-→ [06_bravo_charlie_pivot.md](solution/06_bravo_charlie_pivot.md): from your root shell on the relay,
+→ [06: Bravo & Charlie Pivot](#06_bravo_charlie_pivot): from your root shell on the relay,
 reach the isolated satellites and command them with the reused fleet key.
 
-
 ---
+
+<a id="06_bravo_charlie_pivot"></a>
 
 # 06: Bravo & Charlie Pivot
 
@@ -928,11 +946,12 @@ links. Here, one firmware passphrase is the whole constellation's front door.
 
 ## Next Step
 
-→ [07_contact_window_hijack.md](solution/07_contact_window_hijack.md): the last act — forge the contact
+→ [07: Contact Window Hijack](#07_contact_window_hijack): the last act — forge the contact
 scheduler's trusted feed by source IP and command outside the real window.
 
-
 ---
+
+<a id="07_contact_window_hijack"></a>
 
 # 07: Contact Window Hijack
 
@@ -1060,4 +1079,3 @@ From an external web app you reached fleet-wide satellite command authority: **I
 privesc → isolated-satellite control → contact-window forgery.** Every step is a bread-and-butter
 technique — applied to a ground segment. Reset the fleet from the `fleet-ops` dashboard or with
 `docker compose restart`.
-

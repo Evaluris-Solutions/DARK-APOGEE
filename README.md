@@ -137,7 +137,8 @@ Start at 00.
 | [06: Bravo & Charlie Pivot](solution/06_bravo_charlie_pivot.md) | Reach the isolated sats, command them with the reused key |
 | [07: Contact Window Hijack](solution/07_contact_window_hijack.md) | Spoof the ephemeris source IP, forge the window |
 
-A single-file version of all eight is in **[DARK-APOGEE-WALKTHROUGH.md](DARK-APOGEE-WALKTHROUGH.md)**.
+A single-file version of all eight is in **[DARK-APOGEE-WALKTHROUGH.md](DARK-APOGEE-WALKTHROUGH.md)**
+(regenerate it after editing any `solution/*.md` with `python3 scripts/build_walkthrough.py`).
 
 ---
 
